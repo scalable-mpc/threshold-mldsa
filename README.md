@@ -95,9 +95,9 @@ change with `S` or `B`. Widths are for `S = 1`, `B = 16`:
 | 2 | `Mul` | 30,533 | the reject bit `b2·(b0 + b1 − b0·b1)` |
 | 3 | `Reveal` | 30,533 + 256 | the reject bits and the seed `ρ`; then `[s]`, `[e]`, `[e_w]`, `[t]`, `[y]`, `[w]` locally |
 | 4 | `Reveal` | 1,024 | `t`; then the public key and `tr` |
-| 5 | `CanonicalMod { d: 44 }` | 16,384 | the high bits `[w1]` of all attempts; then `[w0]` locally |
+| 5 | `CanonicalMod { d: 44 }` | 16,384 | `CanonicalMod { x, d }` gives `[x mod d]` for a shared `x` read as an integer in `[0, q)` and a public `d` that divides `q − 1`, exactly (Quorus `πMod-44`, with a final reduction): it opens `a = x + r` for a uniform mask `r`; it computes the wrap bit `[a < r]` with a carry tree, and the powers `y, y², …, y^{d−1}` of `y = g^r` for an element `g` of order `d`; then `x mod d` is a public linear combination of these powers, plus one product with the wrap bit (13 rounds and 94 multiplications for each element over `F_q` with `d = 44`). Here `x = −44·[w] + (q − 1)/2`, so the result is the high bits `[w1] = HighBits(w)` of all attempts; then `[w0] = [w] − 2γ2·[w1]` locally |
 | 6 | `Reveal` | 16,384 | `w1`; then `μ`, `c̃`, `c`, `[z]` and `[w̄0]` of each attempt locally |
-| 7 | `LessThanPub` | 32,768 | the bound tests of `z` and `w̄0` |
+| 7 | `LessThanPub` | 32,768 | `LessThanPub { x, c }` gives `[x < c]` (a sharing of 0 or 1) for a shared `x` and a public `c`, both read as integers in `[0, q)`, exactly (the linear form of Rabbit, Makri et al., CRYPTO 2021): it opens `x + r` for a uniform mask `r` and compares bits with a carry tree (6 rounds over `F_q`). Here it is the bound test `‖v‖ < B` of each coefficient `v` of `z` (`B = γ1 − β`) and of `w̄0` (`B = γ2 − β`), as `(v + B − 1) mod q < 2B − 1`: the operands are `x = v + B − 1` and `c = 2B − 1` |
 | 8 | `Mul` | 48 | the failure count of each attempt times 3 random sharings |
 | 9 | `Reveal` | 48 | the verdicts of the attempts |
 | output | — | 1,024 | `z` of the first attempt that passes, for each message |
