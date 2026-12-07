@@ -83,6 +83,39 @@ On macOS, the AirPlay Receiver also listens on port 5000, and the syncer then
 cannot bind. Turn off the AirPlay Receiver, or change `client_addr` in each
 `nodes-<i>.json` to a free port.
 
+## MPC operations
+
+The application gives the velox Planner one operation for each op-depth. All
+`S·B` signing attempts run in parallel, so the number of op-depths does not
+change with `S` or `B`. Widths are for `S = 1`, `B = 16`:
+
+| op-depth | Planner operation | width | what it computes |
+|---|---|---|---|
+| 1 | `Mul` | 30,533 | `b0·b1` of each small-coefficient candidate |
+| 2 | `Mul` | 30,533 | the reject bit `b2·(b0 + b1 − b0·b1)` |
+| 3 | `Reveal` | 30,533 + 256 | the reject bits and the seed `ρ`; then `[s]`, `[e]`, `[e_w]`, `[t]`, `[y]`, `[w]` locally |
+| 4 | `Reveal` | 1,024 | `t`; then the public key and `tr` |
+| 5 | `CanonicalMod { d: 44 }` | 16,384 | the high bits `[w1]` of all attempts; then `[w0]` locally |
+| 6 | `Reveal` | 16,384 | `w1`; then `μ`, `c̃`, `c`, `[z]` and `[w̄0]` of each attempt locally |
+| 7 | `LessThanPub` | 32,768 | the bound tests of `z` and `w̄0` |
+| 8 | `Mul` | 48 | the failure count of each attempt times 3 random sharings |
+| 9 | `Reveal` | 48 | the verdicts of the attempts |
+| output | — | 1,024 | `z` of the first attempt that passes, for each message |
+
+Op-depths 1 to 4 are key generation (Quorus Protocol 5), 1 to 3 and 5 the
+preprocessing (Protocol 8), and 6 to 9 and the output the signing (Protocols 4
+and 5). The field is the ML-DSA field `F_q`, `q = 8380417`. The details are
+in [`docs/threshold_mldsa.md`](docs/threshold_mldsa.md).
+
+The engine runs these steps around the operations of every run:
+
+- **Preprocessing:** random double sharings for the multiplications (made with
+  ACSS and agreed with ACS), random wires and random bits, and the edaBits
+  that `CanonicalMod` and `LessThanPub` use (49,152 at `B = 16`).
+- **Verification:** at the end, the engine checks all multiplications and all
+  reveals, before it opens any output.
+- **Output:** the output wires are opened to every party.
+
 ## Benchmark
 
 `scripts/bench_threshold_mldsa.py run` runs a grid of points (parties `n`,
